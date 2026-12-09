@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IYKYK Screener</title>
+<meta name="claude:search" content="A clickable mobile prototype of a nightclub door screener. The visitor answers ten scenario questions about consent, boundaries and care, then a club door either lets them in with a personal pass or turns them away and explains why. Black, off-white and signal red, with heavy condensed type and a door with a sliding peephole slot. Also called a digital bouncer, entry quiz or door policy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: hushed, firm, a little cheeky. A door person, not a form.
+   IDEA the steel club door with a sliding peephole slot that watches, decides, opens or slams
+   PICTURE the door at the top: the slot opens to eyes, scans, glows red when you're in, shuts when you're not
+   COLOUR #111111 ground, #F2EFE6 ink, #E32227 signal red used for one detail per screen
+   TYPE Archivo condensed 900 display + Archivo 400 text
+   LAYOUT one phone-width column: door band, then the current screen; same on laptop, centred */
+:root{color-scheme:dark;--bg:#111111;--ink:#F2EFE6;--red:#E32227;--mute:color-mix(in srgb,#F2EFE6 62%,#111111);--line:color-mix(in srgb,#F2EFE6 22%,#111111);--steel:#1c1c1c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 "Archivo",system-ui,sans-serif;font-stretch:100%;overflow-x:clip}
+h1,h2,.big{font-family:"Archivo",Impact,sans-serif;font-weight:900;font-stretch:68%;line-height:1.02;letter-spacing:-.01em;text-wrap:balance;margin:0}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:540px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-left,0px)) 40px;min-height:100svh;display:flex;flex-direction:column}
+.door{position:relative;margin:18px 0 0;height:clamp(150px,26svh,210px)}
+.door svg{position:absolute;inset:0;width:100%;height:100%}
+.slit{transform-box:fill-box;transform-origin:center;transition:transform .45s cubic-bezier(.6,0,.2,1)}
+.eyes{transition:opacity .3s}
+.glow{opacity:0;transition:opacity .5s}
+[data-door=closed] .slit,[data-door=shut] .slit{transform:scaleY(0)}
+[data-door=closed] .eyes,[data-door=shut] .eyes,[data-door=open] .eyes{opacity:0}
+[data-door=open] .glow{opacity:1}
+[data-door=scan] .pupils{animation:look 1.1s ease-in-out infinite alternate}
+[data-door=shut] .bar{opacity:1}
+.bar{opacity:0;transition:opacity .2s .35s}
+@keyframes look{from{transform:translateX(-9px)}to{transform:translateX(9px)}}
+</style>
+<div class="wrap">
+<div class="door" id="door" data-door="watch" aria-hidden="true">
+<svg viewBox="0 0 320 190" preserveAspectRatio="xMidYMid meet">
+<defs>
+<linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#262626"/><stop offset="1" stop-color="#151515"/></linearGradient>
+<radialGradient id="rg" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#E32227"/><stop offset="1" stop-color="#7a0f12"/></radialGradient>
+<circle id="rv" r="3.2" fill="#2e2e2e" stroke="#0b0b0b" stroke-width="1"/>
+</defs>
+<rect x="18" y="6" width="284" height="184" fill="#0b0b0b"/>
+<rect x="28" y="14" width="264" height="176" fill="url(#st)"/>
+<rect x="28" y="14" width="264" height="2" fill="#3a3a3a"/>
+<rect x="40" y="128" width="240" height="1.5" fill="#0d0d0d"/>
+<rect x="40" y="129.5" width="240" height="1" fill="#2c2c2c"/>
+<g id="rivets"></g>
+<rect x="96" y="44" width="128" height="40" rx="3" fill="#0e0e0e" stroke="#303030" stroke-width="1.5"/>
+<g class="slit">
+<rect x="104" y="52" width="112" height="24" rx="2" fill="#050505"/>
+<rect class="glow" x="104" y="52" width="112" height="24" rx="2" fill="url(#rg)"/>
+<g class="eyes"><ellipse cx="140" cy="64" rx="11" ry="6" fill="#F2EFE6"/><ellipse cx="180" cy="64" rx="11" ry="6" fill="#F2EFE6"/>
+<g class="pupils"><circle cx="140" cy="64" r="3.6" fill="#111"/><circle cx="180" cy="64" r="3.6" fill="#111"/></g></g>
+</g>
+<rect class="bar" x="96" y="61" width="128" height="6" fill="#E32227"/>
+<rect x="250" y="140" width="22" height="8" rx="2" fill="#2f2f2f"/>
+</svg>
+</div>
+<main id="stage" aria-live="polite"></main>
+<nav class="demo" aria-label="Prototype controls">
+<span>Prototype</span>
+<button data-act="restart">Restart</button>
+<button data-act="demo-in">Preview pass</button>
+<button data-act="demo-out">Preview rejection</button>
+</nav>
+</div>
+
+<style>
+#stage{flex:1;padding-top:22px}
+.eyebrow{color:var(--mute);font-size:14px;margin-bottom:10px}
+h1{font-size:clamp(44px,13vw,64px)}
+h2{font-size:clamp(30px,8.4vw,40px)}
+.lede{margin-top:14px;font-size:17px;max-width:34em}
+.muted{color:var(--mute)}
+.btn{display:block;width:100%;margin-top:26px;min-height:54px;border:0;background:var(--ink);color:var(--bg);font-weight:800;font-size:17px;font-stretch:85%;padding:14px 18px;border-radius:2px;text-align:left;display:flex;justify-content:space-between;align-items:center}
+.btn:disabled{background:var(--line);color:var(--mute);cursor:not-allowed}
+.btn.red{background:var(--red);color:var(--ink)}
+.ghost{background:none;border:0;color:var(--mute);padding:10px 0;min-height:44px;font-size:15px}
+.prog{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-bottom:18px}
+.prog i{height:4px;background:var(--line)}
+.prog i.done{background:var(--ink)}
+.prog i.now{background:var(--red)}
+.qhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.opts{display:grid;gap:10px;margin-top:22px}
+.opt{text-align:left;background:none;border:1.5px solid var(--line);border-radius:2px;padding:15px 16px;min-height:56px;font-size:16.5px;line-height:1.35;transition:border-color .15s,background .15s}
+.opt:hover{border-color:var(--ink)}
+.opt.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+textarea,input{width:100%;font:inherit;font-size:17px;color:var(--ink);background:#0b0b0b;border:1.5px solid var(--line);border-radius:2px;padding:14px;margin-top:22px}
+textarea{min-height:120px;resize:vertical}
+textarea:focus,input:focus{border-color:var(--ink);outline:none}
+.count{font-size:13px;color:var(--mute);margin-top:6px;text-align:right}
+.deciding{padding-top:20px}
+.dots::after{content:"";animation:dots 1.4s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.rise{animation:rise .5s ease-out backwards}
+.late{animation:rise .5s ease-out 1.6s backwards}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.echo{margin-top:22px;border-left:3px solid var(--red);padding:4px 0 4px 14px;font-size:17px}
+.rules{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:8px}
+.rule{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start;text-align:left;background:none;border:1.5px solid var(--line);border-radius:2px;padding:14px;min-height:56px;font-size:16px;line-height:1.4}
+.rule b{font-weight:800}
+.box{width:22px;height:22px;border:2px solid var(--mute);margin-top:1px;display:grid;place-items:center}
+.rule.on{border-color:var(--ink)}
+.rule.on .box{background:var(--red);border-color:var(--red)}
+.rule.on .box::after{content:"";width:9px;height:5px;border:solid var(--ink);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(1px,-1px)}
+</style>
+
+<style>
+.pass{margin-top:22px;background:var(--ink);color:var(--bg);border-radius:4px;overflow:hidden;position:relative}
+.pass .slot{height:14px;background:var(--red)}
+.pass .in{padding:20px 20px 22px}
+.pass .who{font-family:"Archivo",Impact,sans-serif;font-weight:900;font-stretch:68%;font-size:clamp(34px,10vw,46px);line-height:1;overflow-wrap:anywhere}
+.pass .code{font-family:ui-monospace,Menlo,monospace;font-size:clamp(22px,7vw,30px);font-weight:700;margin-top:16px;letter-spacing:.06em}
+.pass dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:18px 0 0;font-size:15px}
+.pass dt{color:#5e5b55}
+.pass dd{margin:0;font-weight:700}
+.pass .fine{border-top:1.5px dashed #b9b5ab;margin-top:18px;padding-top:12px;font-size:13.5px;color:#4a4741}
+.qr{float:right;width:84px;height:84px;margin:0 0 8px 12px}
+.sample{font-size:13px;color:var(--mute);margin-top:10px}
+.why{display:grid;gap:12px;margin-top:22px}
+.card{border:1.5px solid var(--line);border-radius:2px;padding:16px}
+.card .k{font-size:14px;color:var(--mute)}
+.card .said{font-size:17px;margin:2px 0 12px}
+.card .house{font-size:17px;font-weight:700;border-left:3px solid var(--red);padding-left:12px}
+.share{margin-top:22px;background:var(--ink);color:var(--bg);padding:26px 20px 20px;border-radius:2px}
+.share .big{font-size:clamp(40px,12vw,58px)}
+.share .stamp{display:block;height:8px;width:64px;background:var(--red);margin-top:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row .btn{flex:1 1 200px}
+.toast{margin-top:10px;font-size:14px;color:var(--mute);min-height:1.4em}
+.demo{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;border-top:1px solid var(--line);margin-top:36px;padding-top:12px;font-size:14px;color:var(--mute)}
+.demo button{background:none;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0;font-size:14px}
+</style>
+
+<script>
+{
+const Q=[
+{q:"What brings you to the door?",o:[
+["I want somewhere I don't have to shrink.","a"],
+["Someone I trust has been and told me about it.","a"],
+["Honestly? Curious what goes on in places like this.","n"],
+["It sounds wild. Could be a great story.","f","show"]]},
+{q:"You catch someone's eye across the room. They smile. What's next?",o:[
+["Walk over and ask if they want company.","a"],
+["Smile back and let them make the next move.","a"],
+["Move in close. A smile like that is an invitation.","x","smile"],
+["Nothing. I'm not here for that.","n"]]},
+{q:"You're dancing with someone and they step back.",o:[
+["Give them space.","a"],
+["Lean in and ask if they're good.","a"],
+["Close the gap. They're probably playing.","x","step"],
+["Assume I did something wrong and leave.","n"]]},
+{q:"Someone you've hooked up with before is here. Do you still need to ask?",o:[
+["Yes. Last time doesn't count for this time.","a"],
+["Kind of. We already know where we stand.","f","again"],
+["Depends on how we left things.","f","again"]]},
+{q:"Someone approaches you and you're not interested.",o:[
+["“No thanks,” and keep it moving.","a"],
+["Shake my head and step away.","a"],
+["Honestly, I'd be uncomfortable being approached at all.","f","approach"],
+["Make it clear enough that everyone around hears it.","f","loud"]]},
+{q:"There's a dark room. How do you feel about that?",o:[
+["I'm in. Boundaries still apply in the dark.","a"],
+["Not for me, but I'm glad it's there for whoever wants it.","a"],
+["I might peek in to see what people are doing.","f","show"],
+["Feels like it shouldn't be there.","f","dark"]]},
+{q:"Someone's clearly had too much. They're flirting with you hard.",o:[
+["Get them water and find their people.","a"],
+["Flirt back, but nothing past that tonight.","n"],
+["It depends how drunk they are.","x","drunk"],
+["They're an adult. Their choice.","x","drunk"]]},
+{q:"Something unforgettable is happening right in front of you.",o:[
+["Phone stays in my pocket.","a"],
+["I'll tell my friends later. No names, no details.","a"],
+["Quick photo, no faces.","f","content"],
+["Post it. People need to see this.","x","content"]]},
+{q:"Someone nearby is alone and looks off. Zoned out, uneasy.",o:[
+["Check on them.","a"],
+["Find someone who works here.","a"],
+["Not my business. Everyone's an adult.","f","alone"]]}
+];
+const R={
+show:"Watching is fine. Watching people like they're a show isn't.",
+smile:"A smile is a smile. Ask.",
+step:"Stepping back means stepping back.",
+again:"Ask first. Every time. Even if you asked last time.",
+approach:"Being approached is part of the night. So is saying no and having it respected. If being asked feels like a threat, this isn't your room yet.",
+loud:"A no is enough. It doesn't need an audience.",
+dark:"It isn't there for you. It's there for the people who need it.",
+drunk:"It doesn't.",
+content:"What happens here isn't content.",
+alone:"Nobody gets left alone in a bad way."
+};
+const RULES=[
+["Ask first.","Every time. Even if you asked last time."],
+["No means no.","So does a shake of the head or a step away. Don't make anyone say it twice."],
+["Phones stay in your pocket.","What happens here isn't content."],
+["Nobody gets left alone in a bad way.","If someone looks off, check on them or find us."],
+["Curiosity is welcome. Watching is welcome.","Pressure is not."]
+];
+const N=Q.length+1;
+const stage=document.getElementById('stage'),door=document.getElementById('door');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
+const newOrder=()=>Q.map(q=>shuffle(q.o.map((_,i)=>i)));
+const code=()=>{const c="ACDEFHJKLMNPRTUVWXY3479";let s="";for(let i=0;i<8;i++)s+=c[Math.floor(Math.random()*c.length)];return s.slice(0,4)+"-"+s.slice(4)};
+let S;
+const fresh=()=>({step:"intro",qi:0,ans:Array(Q.length).fill(null),order:newOrder(),owe:"",agreed:[],name:"",code:code(),demo:false});
+
+// rivets
+{let h="";for(let x=44;x<=276;x+=29){h+=`<use href="#rv" x="${x}" y="26"/><use href="#rv" x="${x}" y="178"/>`}document.getElementById('rivets').innerHTML=h}
+
+const verdict=()=>{
+const hard=[],flags=[];
+S.ans.forEach((a,qi)=>{if(a==null)return;const o=Q[qi].o[a];if(o[1]==="x")hard.push({qi,a,k:o[2]});if(o[1]==="f")flags.push({qi,a,k:o[2]})});
+const fail=hard.length>0||flags.length>=2;
+const seen=new Set(),why=[];
+for(const r of hard.concat(flags)){if(seen.has(r.k))continue;seen.add(r.k);why.push(r);if(why.length===2)break}
+return{fail,why}};
+
+const progress=i=>`<div class="prog" aria-hidden="true">${Array.from({length:N},(_,k)=>`<i class="${k<i?'done':k===i?'now':''}"></i>`).join('')}</div>`;
+const later=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('en-US',{month:'long',day:'numeric'})};
+
+const V={
+intro:()=>`<div class="rise"><h1>Before the door.</h1>
+<p class="lede">This isn't about who you are. It's about how you'd move in a room full of people who came to be free.</p>
+<p class="lede muted">Ten questions. About three minutes. Answer honestly. The door can tell.</p>
+<button class="btn" data-act="start">Step up <span aria-hidden="true">→</span></button></div>`,
+q:()=>{const i=S.qi;
+if(i===Q.length)return `${progress(i)}<div class="qhead"><p class="eyebrow">Question ${N} of ${N}</p></div>
+<h2>In one sentence: what do you owe the people in that room?</h2>
+<label for="owe" class="sr" style="position:absolute;left:-9999px">Your answer</label>
+<textarea id="owe" maxlength="180" placeholder="Say it plainly.">${esc(S.owe)}</textarea>
+<p class="count"><span id="cnt">${S.owe.length}</span>/180</p>
+<button class="btn red" data-act="submit" ${S.owe.trim().length<3?'disabled':''}>Knock <span aria-hidden="true">→</span></button>
+<button class="ghost" data-act="back">← Back</button>`;
+const q=Q[i];
+return `${progress(i)}<p class="eyebrow">Question ${i+1} of ${N}</p><h2>${esc(q.q)}</h2>
+<div class="opts" role="radiogroup">${S.order[i].map(k=>`<button class="opt${S.ans[i]===k?' sel':''}" role="radio" aria-checked="${S.ans[i]===k}" data-act="pick" data-k="${k}">${esc(q.o[k][0])}</button>`).join('')}</div>
+${i>0?'<button class="ghost" data-act="back">← Back</button>':''}`},
+deciding:()=>`<div class="deciding"><h2 class="dots">The door is deciding</h2><p class="lede muted">Don't fidget.</p></div>`,
+in1:()=>`<div class="rise"><h1>Come through.</h1>
+<p class="lede">You answered like someone who knows how to be in a room with other people.</p>
+${S.owe.trim()?`<p class="echo">You said you owe them: “${esc(S.owe.trim())}”<br><span class="muted">Hold on to that.</span></p>`:''}
+<button class="btn" data-act="go" data-to="in2">One more thing <span aria-hidden="true">→</span></button></div>`,
+in2:()=>`<h2>The house agreement.</h2><p class="lede muted">Tap each one to agree. This is what your pass stands for.</p>
+<ul class="rules">${RULES.map((r,i)=>`<li><button class="rule${S.agreed.includes(i)?' on':''}" role="checkbox" aria-checked="${S.agreed.includes(i)}" data-act="agree" data-i="${i}"><span class="box"></span><span><b>${r[0]}</b> ${r[1]}</span></button></li>`).join('')}</ul>
+<button class="btn red" data-act="go" data-to="in3" ${S.agreed.length<RULES.length?'disabled':''}>I agree to all of it <span aria-hidden="true">→</span></button>`,
+in3:()=>`<h2>Your pass.</h2>
+<label for="nm" class="eyebrow" style="display:block;margin-top:14px;margin-bottom:-12px">What should the door call you?</label>
+<input id="nm" maxlength="24" autocomplete="nickname" placeholder="A name or a handle" value="${esc(S.name)}">
+<div class="pass"><div class="slot"></div><div class="in">
+<svg class="qr" viewBox="0 0 21 21" aria-hidden="true">${qr()}</svg>
+<div class="who" id="who">${esc(S.name.trim()||'Guest')}</div>
+<div class="code">${S.code}</div>
+<dl><dt>Night</dt><dd>Saturday, Dec 19</dd><dt>Doors</dt><dd>11 PM until late</dd><dt>Entry</dt><dd>$25 cash. No cards, no exceptions.</dd><dt>Address</dt><dd>Drops at 6 PM the day of</dd></dl>
+<p class="fine">One entry. Non-transferable. Forwarded passes are void. Show this with your face at the door.</p>
+</div></div>
+<p class="sample">Event details are sample content for the prototype.</p>
+<div class="row"><button class="btn" data-act="wallet">Save to wallet</button></div>
+<p class="toast" id="toast"></p>
+<p class="lede muted" style="margin-top:8px">Need someone inside? Look for the red armband.</p>
+<h2 style="margin-top:26px">See you in the dark.</h2>`,
+out1:()=>`<h1 class="rise">Not tonight.</h1>
+<button class="btn late" data-act="go" data-to="out2">Why? <span aria-hidden="true">→</span></button>`,
+out2:()=>{const v=verdict();return `<h2>Here's what the door heard.</h2>
+<div class="why">${v.why.map(r=>`<div class="card"><p class="k">You said</p><p class="said">“${esc(Q[r.qi].o[r.a][0])}”</p><p class="k">In here</p><p class="house">${esc(R[r.k])}</p></div>`).join('')}</div>
+<button class="btn" data-act="go" data-to="out3">Okay <span aria-hidden="true">→</span></button>`},
+out3:()=>`<div class="rise"><h1>When's the last time a door told you no?</h1>
+<p class="lede">For a lot of people, spaces like this exist because every other door already did.</p>
+<button class="btn" data-act="go" data-to="out4">Continue <span aria-hidden="true">→</span></button></div>`,
+out4:()=>`<h2>What now.</h2>
+<p class="lede">You can try again on ${later(30)}. People change. The questions won't.</p>
+<p class="lede muted">Not every queer space is this one. Plenty of doors are open. Go find one and listen.</p>
+<div class="share"><p class="big">I didn't get in.</p><span class="stamp"></span></div>
+<div class="row"><button class="btn" data-act="copy">Copy the line</button></div>
+<p class="toast" id="toast"></p>`
+};
+
+const doorState={intro:"watch",q:"watch",deciding:"scan",in1:"open",in2:"open",in3:"open",out1:"shut",out2:"shut",out3:"shut",out4:"shut"};
+
+function qr(){let s=7,h="";const rnd=()=>(s=s*16807%2147483647)/2147483647;
+const fin=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7" fill="#111"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#F2EFE6"/><rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#111"/>`;
+for(let y=0;y<21;y++)for(let x=0;x<21;x++){const f=(x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12);if(!f&&rnd()>.52)h+=`<rect x="${x}" y="${y}" width="1" height="1" fill="#111"/>`}
+return h+fin(0,0)+fin(14,0)+fin(0,14)}
+
+function render(focus){
+door.dataset.door=doorState[S.step];
+stage.innerHTML=V[S.step]();
+const f=stage.querySelector('h1,h2');if(focus&&f){f.setAttribute('tabindex','-1');f.focus({preventScroll:true})}
+window.scrollTo({top:0});
+}
+const go=(step)=>{S.step=step;render(true)};
+
+function decide(){
+go("deciding");
+setTimeout(()=>{go(verdict().fail?"out1":"in1")},1900);
+}
+
+stage.addEventListener('input',e=>{
+if(e.target.id==="owe"){S.owe=e.target.value;document.getElementById('cnt').textContent=S.owe.length;stage.querySelector('[data-act=submit]').disabled=S.owe.trim().length<3}
+if(e.target.id==="nm"){S.name=e.target.value;document.getElementById('who').textContent=S.name.trim()||'Guest'}
+});
+
+let busy=false;
+document.addEventListener('click',e=>{
+const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
+const act=b.dataset.act;
+if(act==="start"){S.qi=0;go("q")}
+else if(act==="pick"){if(busy)return;busy=true;S.ans[S.qi]=+b.dataset.k;
+stage.querySelectorAll('.opt').forEach(o=>{const on=o===b;o.classList.toggle('sel',on);o.setAttribute('aria-checked',on)});
+setTimeout(()=>{busy=false;S.qi++;render(true)},320)}
+else if(act==="back"){if(S.qi>0){S.qi--;render(true)}}
+else if(act==="submit"){decide()}
+else if(act==="go"){go(b.dataset.to)}
+else if(act==="agree"){const i=+b.dataset.i;S.agreed=S.agreed.includes(i)?S.agreed.filter(x=>x!==i):S.agreed.concat(i);render(false)}
+else if(act==="wallet"){const t=document.getElementById('toast');if(t)t.textContent="In a live version, this adds the pass to Apple or Google Wallet."}
+else if(act==="copy"){const t=document.getElementById('toast');
+try{navigator.clipboard.writeText("I didn't get in.").then(()=>{t.textContent="Copied."},()=>{t.textContent="Couldn't copy. Screenshot it instead."})}catch(err){t.textContent="Couldn't copy. Screenshot it instead."}}
+else if(act==="restart"){S=fresh();go("intro")}
+else if(act==="demo-in"){S=fresh();S.ans=Q.map(q=>0);S.owe="Respect, patience and room to be whoever they came here to be.";decide()}
+else if(act==="demo-out"){S=fresh();S.ans=Q.map(q=>0);S.ans[4]=2;S.ans[6]=2;S.owe="Nothing really, I'm just there to have fun.";decide()}
+});
+
+const start=data=>{S=(data&&data.step&&V[data.step])?Object.assign(fresh(),data):fresh();if(S.step==="deciding")S.step="intro";render(false)};
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
